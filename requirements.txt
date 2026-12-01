@@ -8,3 +8,4 @@ uvicorn[standard]
 pydantic
 python-multipart
 python-docx
+pyyaml

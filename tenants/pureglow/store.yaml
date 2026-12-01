@@ -1,0 +1,171 @@
+# PureGlow - স্কিনকেয়ার ডেমো দোকান (একই কাঠামো, শুধু তথ্য আলাদা)
+brand:
+  name: PureGlow
+  tagline: Simple skincare for every day.
+  support_email: support@pureglow.example
+currency: {symbol: "$", code: USD, decimals: 2}
+order_prefix: PG
+status_en:
+  - Order received
+  - Packed, waiting for courier pickup
+  - Shipped with the carrier
+  - Delivered
+
+policy:
+  return_days: 30
+  return_condition: "unopened, unused, and in their original packaging"
+  return_extra: "Opened or used products cannot be accepted unless they arrived damaged or defective."
+  non_returnable:
+    - "Opened or used skincare products (hygiene reasons)"
+    - "Gift cards"
+  non_returnable_short: "opened or used skincare products and gift cards"
+  refund_days: "5-7"
+  bank_days: "3-5"
+  late_refund_days: 10
+  damaged_report_days: 7
+  processing_days: "1-2"
+  cutoff: "2:00 PM Eastern Standard Time (EST)"
+  std_days: "3-5"
+  std_cost: 5.99
+  free_over: 60
+  exp_days: "1-2"
+  exp_cost: 13.99
+  intl_days: "7-14"
+  intl_from: 15.99
+  intl_countries: "Canada, the United Kingdom, countries in the European Union, and Australia"
+  address_hours: 1
+  delay_grace_days: 3
+  not_received_days: 5
+  payment_methods: "Visa, Mastercard, American Express, PayPal, and Apple Pay"
+  discount_code: GLOW15
+  discount_percent: 15
+  support_hours: "Monday-Friday, 9:00 AM-6:00 PM Eastern Standard Time (EST)"
+  reply_hours: 24
+
+guide:
+  title: SKIN TYPE GUIDE
+  file: 03-skin-guide.txt
+  intro:
+    - "This guide is general product-matching information, not medical advice."
+  sections:
+    - heading: "CHOOSING BY SKIN TYPE"
+      lines:
+        - "- Dry skin: Hydrating Cleanser, Hyaluronic Acid Serum, and Night Repair Cream."
+        - "- Oily skin: Gentle Exfoliating Toner, Daily Moisturizer SPF 30, and Clay Mask."
+        - "- Combination skin: Hydrating Cleanser, Vitamin C Serum, and Daily Moisturizer SPF 30."
+        - "- Sensitive skin: Hydrating Cleanser and Hyaluronic Acid Serum. Patch test any new product first."
+    - heading: "PATCH TEST"
+      lines:
+        - "- Apply a small amount of a new product on your inner arm."
+        - "- Wait 24 hours and check for redness or irritation."
+        - "- Stop using the product if irritation appears."
+    - heading: "DAILY ROUTINE IDEA"
+      lines:
+        - "- Morning: cleanser, Vitamin C Serum, moisturizer, then sunscreen."
+        - "- Evening: cleanser, serum, then Night Repair Cream."
+  help_heading: "ROUTINE HELP"
+  help: "If you are unsure which products suit you, email support@pureglow.example with your skin type. Our demo support team can suggest products."
+
+extra_faq:
+  - {category: "Products and skincare", q: "How do I choose products for my skin type?", a: "Check the Skin Type Guide. It lists suggested products for dry, oily, combination, and sensitive skin."}
+  - {category: "Products and skincare", q: "Should I patch test a new product?", a: "Yes. Apply a small amount on your inner arm, wait 24 hours, and stop using the product if irritation appears."}
+  - {category: "Products and skincare", q: "Can PureGlow products treat skin conditions?", a: "No. PureGlow products are cosmetic skincare. For skin conditions, please speak with a doctor or dermatologist."}
+
+products:
+  - id: 1
+    sku: PG-101
+    name: Hydrating Cleanser
+    cat: Cleansers and Toners
+    price: 18.00
+    stock: 40
+    sizes: ["150 ml"]
+    details: ["Skin type: All skin types, best for dry and sensitive skin", "Size: 150 ml (5 fl oz)", "Directions: Massage onto damp skin, then rinse with water. Use morning and evening."]
+  - id: 2
+    sku: PG-102
+    name: Gentle Exfoliating Toner
+    cat: Cleansers and Toners
+    price: 22.00
+    stock: 25
+    sizes: ["120 ml"]
+    details: ["Skin type: Oily and combination skin", "Size: 120 ml (4 fl oz)", "Directions: Apply with a cotton pad after cleansing, 2-3 times per week."]
+  - id: 3
+    sku: PG-201
+    name: Vitamin C Serum
+    cat: Serums
+    price: 34.00
+    stock: 18
+    sizes: ["30 ml"]
+    details: ["Skin type: Normal, combination, and oily skin", "Size: 30 ml (1 fl oz)", "Directions: Apply 3-4 drops to clean skin in the morning, then use sunscreen."]
+  - id: 4
+    sku: PG-202
+    name: Hyaluronic Acid Serum
+    cat: Serums
+    price: 28.00
+    stock: 5
+    sizes: ["30 ml"]
+    details: ["Skin type: All skin types", "Size: 30 ml (1 fl oz)", "Directions: Apply to damp skin morning and evening, then moisturize."]
+  - id: 5
+    sku: PG-301
+    name: Daily Moisturizer SPF 30
+    cat: Moisturizers and Sun Care
+    price: 26.00
+    stock: 30
+    sizes: ["50 ml"]
+    details: ["Skin type: Normal, combination, and oily skin", "Size: 50 ml (1.7 fl oz)", "Directions: Apply every morning as the last step of your routine."]
+  - id: 6
+    sku: PG-302
+    name: Night Repair Cream
+    cat: Moisturizers and Sun Care
+    price: 38.00
+    stock: 12
+    sizes: ["50 ml"]
+    details: ["Skin type: Dry and normal skin", "Size: 50 ml (1.7 fl oz)", "Directions: Apply a thin layer in the evening after serum."]
+  - id: 7
+    sku: PG-303
+    name: Mineral Sunscreen SPF 50
+    cat: Moisturizers and Sun Care
+    price: 24.00
+    stock: 22
+    sizes: ["50 ml"]
+    details: ["Skin type: All skin types", "Size: 50 ml (1.7 fl oz)", "Directions: Apply generously 15 minutes before sun exposure and reapply every 2 hours."]
+  - id: 8
+    sku: PG-401
+    name: Clay Mask
+    cat: Treatments
+    price: 20.00
+    stock: 14
+    sizes: ["75 ml"]
+    details: ["Skin type: Oily and combination skin", "Size: 75 ml (2.5 fl oz)", "Directions: Apply a thin layer, leave for 10 minutes, then rinse. Use once or twice a week."]
+  - id: 9
+    sku: PG-402
+    name: Brightening Eye Cream
+    cat: Treatments
+    price: 29.00
+    stock: 3
+    sizes: ["15 ml"]
+    details: ["Skin type: All skin types", "Size: 15 ml (0.5 fl oz)", "Directions: Dab gently around the eye area morning and evening."]
+  - id: 10
+    sku: PG-501
+    name: Lip Balm Set, 3-Pack
+    cat: Treatments
+    price: 12.00
+    stock: 35
+    sizes: ["3 x 4 g"]
+    final_sale: "All sets"
+    details: ["Skin type: All skin types", "Size: 3 x 4 g", "Directions: Apply to lips as needed."]
+
+orders:
+  PG-2041:
+    stage: 2
+    name: Sophia Reed
+    phone: "555-0141"
+    addr: "42 Maple St, Denver, CO"
+    date: "2026-10-14"
+    items: [{product: 3, size: "30 ml", qty: 1}, {product: 1, size: "150 ml", qty: 1}]
+  PG-2042:
+    stage: 1
+    name: Daniel Brooks
+    phone: "555-0142"
+    addr: "9 Lake Rd, Seattle, WA"
+    date: "2026-10-15"
+    items: [{product: 5, size: "50 ml", qty: 2}]

@@ -1,18 +1,13 @@
-# Secrets — কখনো git-এ commit হবে না
 .env
-
-# Generated / cache ফাইল
 __pycache__/
 *.pyc
 vector_store.index
 chunks.pkl
 rag_pipeline.log
-
-# Local model download cache
 .cache/
-
-# Customer/store data (never commit)
-store_data.json
+store_data*.json
 handoffs.json
 feedback.json
 unanswered.json
+data/
+data-*/

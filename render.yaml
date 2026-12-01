@@ -1,34 +1,45 @@
-# ============================================================
-# render.yaml — Render.com Blueprint (Infrastructure as Code)
-# https://render.com/docs/blueprint-spec
-# ============================================================
-
+# render.yaml - প্রতিটা দোকানের জন্য আলাদা সার্ভিস (আলাদা disk, আলাদা ADMIN_KEY)
 services:
   - type: web
-    name: rag-chatbot
+    name: urbanwear-bot
     runtime: docker
     dockerfilePath: ./Dockerfile
-    region: oregon                    # or singapore, frankfurt, ohio
-    plan: starter                     # free | starter | standard | pro
-
-    # Render sets $PORT automatically; our CMD already uses it
+    region: oregon
+    plan: starter
     envVars:
+      - key: TENANT
+        value: urbanwear
+      - key: DATA_DIR
+        value: /app/data
       - key: GEMINI_API_KEY
-        sync: false                   # prompt during first deploy
+        sync: false
       - key: ADMIN_KEY
         sync: false
-      - key: PORT
-        value: 8000
-      - key: DATA_DIR               # orders, handoffs, feedback, unanswered: saved on the disk below
-        value: /app/data
-
     healthCheckPath: /health
-
-    # Auto-deploy on push (if connected to a Git repo)
     autoDeploy: true
-
-    # Persistent disk for runtime data (index, chunks, logs)
     disk:
-      name: rag-data
+      name: urbanwear-data
+      mountPath: /app/data
+      sizeGB: 1
+
+  - type: web
+    name: pureglow-bot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: oregon
+    plan: starter
+    envVars:
+      - key: TENANT
+        value: pureglow
+      - key: DATA_DIR
+        value: /app/data
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_KEY
+        sync: false          # urbanwear থেকে আলাদা key দিন
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: pureglow-data
       mountPath: /app/data
       sizeGB: 1

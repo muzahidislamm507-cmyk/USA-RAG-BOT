@@ -1,0 +1,231 @@
+# UrbanWear - দোকানের সব তথ্য এই ফাইলে। দাম/পলিসি বদলাতে শুধু এখানে বদলান, তারপর: python docgen.py
+brand:
+  name: UrbanWear
+  tagline: Clothes made for the daily commute.
+  support_email: support@urbanwear.example
+currency: {symbol: "$", code: USD, decimals: 2}
+order_prefix: UW
+status_en:
+  - Order received
+  - Packed, waiting for courier pickup
+  - Shipped with the carrier
+  - Delivered
+
+policy:
+  return_days: 30
+  return_condition: "unworn, unwashed, and have their original tags attached"
+  return_extra: "Items showing signs of wear, washing, perfume, or pet hair cannot be accepted."
+  non_returnable:
+    - "Underwear, socks, and swimwear (hygiene reasons)"
+    - "Gift cards"
+  non_returnable_short: "underwear, socks, swimwear, and gift cards"
+  refund_days: "5-7"
+  bank_days: "3-5"
+  late_refund_days: 10
+  damaged_report_days: 7
+  processing_days: "1-2"
+  cutoff: "2:00 PM Eastern Standard Time (EST)"
+  std_days: "3-5"
+  std_cost: 4.99
+  free_over: 75
+  exp_days: "1-2"
+  exp_cost: 12.99
+  intl_days: "7-14"
+  intl_from: 14.99
+  intl_countries: "Canada, the United Kingdom, countries in the European Union, and Australia"
+  address_hours: 1
+  delay_grace_days: 3
+  not_received_days: 5
+  payment_methods: "Visa, Mastercard, American Express, PayPal, and Apple Pay"
+  discount_code: WELCOME10
+  discount_percent: 10
+  support_hours: "Monday-Friday, 9:00 AM-6:00 PM Eastern Standard Time (EST)"
+  reply_hours: 24
+
+guide:
+  title: SIZE GUIDE
+  file: 03-size-guide.txt
+  intro:
+    - "All measurements are in inches. Measure your body, not a garment."
+  sections:
+    - heading: "MEN'S TOPS"
+      lines:
+        - "Applies to men's T-shirts, hoodies, and shirts."
+        - "- S: chest 35-37 in"
+        - "- M: chest 38-40 in"
+        - "- L: chest 41-43 in"
+        - "- XL: chest 44-46 in"
+        - "- XXL: chest 47-49 in"
+    - heading: "WOMEN'S TOPS AND DRESSES"
+      lines:
+        - "- XS: bust 31-32 in; waist 24-25 in"
+        - "- S: bust 33-34 in; waist 26-27 in"
+        - "- M: bust 35-36 in; waist 28-29 in"
+        - "- L: bust 37-39 in; waist 30-32 in"
+        - "- XL: bust 40-42 in; waist 33-35 in"
+    - heading: "MEN'S JEANS AND PANTS"
+      lines:
+        - "Available waist sizes:"
+        - "- Waist 30: fits a 30 in waist"
+        - "- Waist 32: fits a 32 in waist"
+        - "- Waist 34: fits a 34 in waist"
+        - "- Waist 36: fits a 36 in waist"
+        - "Available inseams: 30 in, 32 in, and 34 in."
+    - heading: "PRODUCT FIT NOTES"
+      lines:
+        - "- Classic Cotton Tee and Everyday Hoodie: regular fit. If you are between sizes, choose the larger size."
+        - "- Slim Fit Jeans: slim fit. Choose one size up if you prefer a more relaxed fit."
+        - "- Oversized Hoodie: designed for a loose fit. Choose your usual size for the intended oversized look, or size down for a less oversized fit."
+        - "- Linen Summer Dress: true to size."
+    - heading: "HOW TO MEASURE"
+      lines:
+        - "- Chest/bust: wrap the measuring tape around the fullest part of your chest."
+        - "- Waist: measure around the narrowest part of your waist."
+  help_heading: "SIZE HELP"
+  help: "If you are unsure which size to choose, email support@urbanwear.example with your height and weight. Our demo support team can suggest a size."
+
+extra_faq:
+  - {category: "Products and sizing", q: "How do I choose the right size?", a: "Check the Size Guide. Measurements are in inches. For the Classic Cotton Tee and Everyday Hoodie, choose the larger size if you are between sizes. The Size Guide includes fit notes for other products."}
+  - {category: "Products and sizing", q: "Are the products made with sustainable materials?", a: "The Classic Cotton Tee uses organic cotton. The Waterproof Rain Jacket and Puffer Vest use recycled polyester. Not all products are made from sustainable materials."}
+  - {category: "Products and sizing", q: "Will the Linen Summer Dress shrink?", a: "Linen may shrink slightly during the first wash. Wash it in cold water and hang it to dry to help reduce shrinkage."}
+
+products:
+  - id: 1
+    sku: UW-101
+    name: Classic Cotton Tee
+    cat: "Men's and Unisex Clothing"
+    price: 24.99
+    stock: 25
+    sizes: [S, M, L, XL, XXL]
+    details: ["Material: 100% organic cotton", "Colors: White, Black, Navy, Grey", "Sizes: S-XXL (men's)", "Care: Machine wash cold; tumble dry low."]
+  - id: 2
+    sku: UW-102
+    name: Everyday Hoodie
+    cat: "Men's and Unisex Clothing"
+    price: 54.99
+    stock: 18
+    sizes: [S, M, L, XL, XXL]
+    details: ["Material: 80% cotton, 20% polyester fleece", "Colors: Black, Charcoal, Forest Green", "Sizes: S-XXL (men's)", "Care: Machine wash cold; do not bleach."]
+  - id: 3
+    sku: UW-103
+    name: Oversized Hoodie
+    cat: "Men's and Unisex Clothing"
+    price: 59.99
+    stock: 12
+    sizes: [S, M, L, XL]
+    details: ["Material: 100% heavyweight cotton", "Colors: Cream, Black, Dusty Pink", "Sizes: S-XL (unisex)", "Fit: Oversized, loose fit.", "Care: Machine wash cold; tumble dry low."]
+  - id: 4
+    sku: UW-201
+    name: Slim Fit Jeans
+    cat: "Men's and Unisex Clothing"
+    price: 64.99
+    stock: 20
+    sizes: ["30", "32", "34", "36"]
+    details: ["Material: 98% cotton, 2% elastane (stretch denim)", "Colors: Dark Blue, Light Blue, Black", "Sizes: Waist 30-36; inseam 30, 32, or 34 in", "Care: Machine wash inside out in cold water."]
+  - id: 5
+    sku: UW-202
+    name: Relaxed Chino Pants
+    cat: "Men's and Unisex Clothing"
+    price: 59.99
+    stock: 15
+    sizes: ["30", "32", "34", "36"]
+    details: ["Material: 97% cotton, 3% elastane", "Colors: Khaki, Olive, Navy", "Sizes: Waist 30-36; inseam 30, 32, or 34 in", "Care: Machine wash warm; iron on medium if needed."]
+  - id: 6
+    sku: UW-401
+    name: Waterproof Rain Jacket
+    cat: "Men's and Unisex Clothing"
+    price: 99.99
+    stock: 9
+    sizes: [S, M, L, XL, XXL]
+    details: ["Material: Recycled polyester shell with waterproof coating", "Colors: Black, Olive, Yellow", "Sizes: S-XXL (unisex)", "Care: Machine wash cold; do not use fabric softener."]
+  - id: 7
+    sku: UW-402
+    name: Puffer Vest
+    cat: "Men's and Unisex Clothing"
+    price: 84.99
+    stock: 4
+    sizes: [S, M, L, XL, XXL]
+    final_sale: "Navy color only"
+    details: ["Material: Recycled polyester fill and shell", "Colors: Black, Navy", "Sizes: S-XXL (unisex)", "Care: Machine wash cold; tumble dry low with dryer balls."]
+  - id: 8
+    sku: UW-403
+    name: Merino Wool Sweater
+    cat: "Men's and Unisex Clothing"
+    price: 89.99
+    stock: 10
+    sizes: [S, M, L, XL]
+    details: ["Material: 100% merino wool", "Colors: Grey, Camel, Dark Green", "Sizes: S-XL (unisex)", "Care: Hand wash cold or dry clean; lay flat to dry."]
+  - id: 9
+    sku: UW-301
+    name: Linen Summer Dress
+    cat: "Women's Clothing"
+    price: 79.99
+    stock: 14
+    sizes: [XS, S, M, L, XL]
+    details: ["Material: 100% linen", "Colors: White, Sand, Sage Green", "Sizes: XS-XL (women's)", "Fit: True to size.", "Care: Machine wash cold; hang dry. Linen wrinkles naturally."]
+  - id: 10
+    sku: UW-302
+    name: Women's Ribbed Tank
+    cat: "Women's Clothing"
+    price: 19.99
+    stock: 30
+    sizes: [XS, S, M, L, XL]
+    details: ["Material: 95% cotton, 5% elastane", "Colors: White, Black, Beige", "Sizes: XS-XL (women's)", "Care: Machine wash cold; lay flat to dry."]
+  - id: 11
+    sku: UW-303
+    name: Wrap Midi Skirt
+    cat: "Women's Clothing"
+    price: 49.99
+    stock: 3
+    sizes: [XS, S, M, L, XL]
+    final_sale: "Rust color only"
+    details: ["Material: 100% viscose", "Colors: Black, Rust, Emerald", "Sizes: XS-XL (women's)", "Care: Hand wash cold or dry clean."]
+  - id: 12
+    sku: UW-501
+    name: Canvas Tote Bag
+    cat: Accessories
+    price: 22.99
+    stock: 40
+    sizes: ["One size"]
+    details: ["Material: Heavy cotton canvas", "Colors: Natural, Black", "Size: One size (15 x 16 in)", "Care: Spot clean."]
+  - id: 13
+    sku: UW-502
+    name: Leather Belt
+    cat: Accessories
+    price: 34.99
+    stock: 16
+    sizes: [S, M, L, XL]
+    details: ["Material: Genuine leather with brushed metal buckle", "Colors: Black, Brown", "Sizes: S, M, L, XL", "Care: Wipe with a dry cloth."]
+  - id: 14
+    sku: UW-503
+    name: Wool Beanie
+    cat: Accessories
+    price: 18.99
+    stock: 22
+    sizes: ["One size"]
+    details: ["Material: 100% wool", "Colors: Charcoal, Mustard, Navy", "Size: One size", "Care: Hand wash cold."]
+  - id: 15
+    sku: UW-504
+    name: Cotton Crew Socks, 3-Pack
+    cat: Accessories
+    price: 14.99
+    stock: 50
+    sizes: ["One size"]
+    final_sale: "All colors"
+    details: ["Material: 80% cotton, 18% nylon, 2% elastane", "Colors: White, Black, Grey (each 3-pack contains one color)", "Size: One size; fits US shoe sizes 7-12", "Care: Machine wash warm."]
+
+orders:
+  UW-1001:
+    stage: 2
+    name: Emily Carter
+    phone: "555-0101"
+    addr: "123 Main St, Austin, TX"
+    date: "2026-10-14"
+    items: [{product: 3, size: L, qty: 1}]
+  UW-1002:
+    stage: 1
+    name: Jason Miller
+    phone: "555-0102"
+    addr: "88 Oak Ave, Portland, OR"
+    date: "2026-10-15"
+    items: [{product: 1, size: M, qty: 2}]

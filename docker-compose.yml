@@ -1,30 +1,21 @@
-# ============================================================
-# docker-compose.yml — RAG Chatbot local/production deployment
-# ============================================================
-
+# লোকালে একটা দোকান চালাতে:   $env:TENANT="pureglow"; docker compose up --build
+# প্রতিটা দোকানের ডেটা আলাদা ফোল্ডারে (data-urbanwear, data-pureglow) থাকে।
 services:
   rag-chatbot:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: rag-chatbot
+    container_name: rag-chatbot-${TENANT:-urbanwear}
     restart: unless-stopped
-
-    # Load secrets from .env file (GEMINI_API_KEY, ADMIN_KEY)
     env_file:
       - .env
-
+    environment:
+      TENANT: ${TENANT:-urbanwear}
+      DATA_DIR: /app/data
     ports:
       - "8000:8000"
-
-    # Persist knowledge-base docs and runtime data across restarts
     volumes:
-      - ./docs:/app/docs:ro                        # Knowledge base (read-only)
-      - ./unanswered.json:/app/unanswered.json      # Unanswered questions log
-      - ./vector_store.index:/app/vector_store.index # FAISS index
-      - ./chunks.pkl:/app/chunks.pkl                 # Chunked documents
-
-    # Resource limits (adjust as needed)
+      - ./data-${TENANT:-urbanwear}:/app/data
     deploy:
       resources:
         limits:
@@ -33,14 +24,12 @@ services:
         reservations:
           memory: 512M
           cpus: "0.5"
-
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 10s
       start_period: 40s
       retries: 3
-
     logging:
       driver: json-file
       options:
