@@ -20,7 +20,8 @@ import json
 import hmac
 import threading
 from collections import defaultdict, deque
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import faiss
 import numpy as np
@@ -64,7 +65,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 app.add_middleware(SecurityHeadersMiddleware)
-from orders_api import router as orders_router
+from orders_api import router as orders_router, order_reply, _ORDER_ID, _EMAIL_IN_TEXT
 app.include_router(orders_router)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -110,7 +111,7 @@ def check_rate_limit(client_ip: str):
     while q and now - q[0] > RATE_WINDOW:
         q.popleft()
     if len(q) >= RATE_LIMIT:
-        raise HTTPException(status_code=429, detail="অনেক বেশি রিকোয়েস্ট হয়ে গেছে, একটু পর আবার চেষ্টা করুন।")
+        raise HTTPException(status_code=429, detail="Too many requests. Please try again in a minute.")
     q.append(now)
 
 
@@ -134,6 +135,20 @@ def health():
     return {"status": "ok", "chunks_loaded": len(CHUNKS) if CHUNKS else 0, "active_sessions": len(SESSIONS)}
 
 
+def _order_answer(session: RagSession, query: str) -> str | None:
+    """Order questions are answered from store data: no Gemini call, and the email is never logged."""
+    m = _ORDER_ID.search(query)
+    if m:
+        session.pending_order = f"ORD-{m.group(1)}"
+    elif session.pending_order and _EMAIL_IN_TEXT.search(query):
+        query = f"{session.pending_order} {query}"
+    return order_reply(query)
+
+
+def _remember(session: RagSession, question: str, answer: str):
+    session.history = (session.history + [(question[:300], answer[:500])])[-6:]
+
+
 @app.post("/ask")
 def ask(req: AskRequest, request: Request):
     client_ip = request.client.host if request.client else "unknown"
@@ -141,7 +156,7 @@ def ask(req: AskRequest, request: Request):
 
     query = sanitize_query(req.query)
     if not query:
-        raise HTTPException(status_code=400, detail="প্রশ্ন খালি রাখা যাবে না।")
+        raise HTTPException(status_code=400, detail="Please type a question.")
 
     _cleanup_expired_sessions()
 
@@ -153,17 +168,23 @@ def ask(req: AskRequest, request: Request):
         logger.info(f"🆕 নতুন সেশন তৈরি হলো: {session_id[:8]}...")
     _session_last_used[session_id] = time.time()
 
-    logger.info(f"📥 API রিকোয়েস্ট থেকে ({client_ip}, session {session_id[:8]}): {query[:80]}")
+    logger.info(f"📥 {'API'} request (session {session_id[:8]}): {_EMAIL_IN_TEXT.sub('[email]', query)[:80]}")
 
     try:
-        result = answer_query(query, INDEX, CHUNKS, session=SESSIONS[session_id])
+        session = SESSIONS[session_id]
+        order = _order_answer(session, query)
+        if order:
+            _remember(session, query, order)
+            return {"answer": order, "sources": [], "retrieved": [], "not_found": False, "session_id": session_id}
+        result = answer_query(query, INDEX, CHUNKS, session=session)
+        _remember(session, query, result.get("answer") or "")
         result["session_id"] = session_id
         if result.get("not_found"):
             _log_unanswered(query)
         return result
     except Exception as e:
         logger.exception(f"/ask এন্ডপয়েন্টে সমস্যা: {e}")
-        raise HTTPException(status_code=500, detail="সার্ভারে একটা সমস্যা হয়েছে।")
+        raise HTTPException(status_code=500, detail="Sorry, something went wrong on the server.")
 
 
 @app.post("/ask/stream")
@@ -178,7 +199,7 @@ def ask_stream(req: AskRequest, request: Request):
 
     query = sanitize_query(req.query)
     if not query:
-        raise HTTPException(status_code=400, detail="প্রশ্ন খালি রাখা যাবে না।")
+        raise HTTPException(status_code=400, detail="Please type a question.")
 
     _cleanup_expired_sessions()
 
@@ -189,18 +210,30 @@ def ask_stream(req: AskRequest, request: Request):
         logger.info(f"🆕 নতুন সেশন তৈরি হলো (stream): {session_id[:8]}...")
     _session_last_used[session_id] = time.time()
 
-    logger.info(f"📥 Stream রিকোয়েস্ট ({client_ip}, session {session_id[:8]}): {query[:80]}")
+    logger.info(f"📥 {'Stream'} request (session {session_id[:8]}): {_EMAIL_IN_TEXT.sub('[email]', query)[:80]}")
 
     def event_generator():
         yield json.dumps({"type": "session", "session_id": session_id}, ensure_ascii=False) + "\n"
         try:
-            for event in stream_answer_query(query, INDEX, CHUNKS, session=SESSIONS[session_id]):
+            session = SESSIONS[session_id]
+            order = _order_answer(session, query)
+            if order:
+                _remember(session, query, order)
+                for ev in ({"type": "chunk", "text": order}, {"type": "done", "sources": [], "not_found": False}):
+                    yield json.dumps(ev, ensure_ascii=False) + "\n"
+                return
+            answer = ""
+            for event in stream_answer_query(query, INDEX, CHUNKS, session=session):
+                if event.get("type") == "chunk":
+                    answer += event["text"]
+                elif event.get("type") == "done":
+                    _remember(session, query, answer)
                 yield json.dumps(event, ensure_ascii=False) + "\n"
                 if event.get("type") == "done" and event.get("not_found"):
                     _log_unanswered(query)
         except Exception as e:
             logger.exception(f"/ask/stream এন্ডপয়েন্টে সমস্যা: {e}")
-            yield json.dumps({"type": "error", "text": "সার্ভারে একটা সমস্যা হয়েছে।"}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "error", "text": "Sorry, something went wrong on the server."}, ensure_ascii=False) + "\n"
 
     return StreamingResponse(event_generator(), media_type="application/x-ndjson")
 
@@ -395,6 +428,7 @@ _EMAIL_OK = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 class HandoffRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=1000)
     phone: str = Field(..., min_length=6, max_length=100)
+    session_id: str | None = None
 
 
 def _read_handoffs() -> list:
@@ -426,6 +460,7 @@ def create_handoff(req: HandoffRequest, request: Request):
             "id": len(items) + 1,
             "question": sanitize_query(req.question),
             "phone": phone,
+            "summary": _summary(SESSIONS[req.session_id].history) if req.session_id in SESSIONS else "",
             "time": time.strftime("%Y-%m-%d %H:%M:%S"),
             "done": False,
         })
@@ -599,73 +634,37 @@ def list_feedback():
 # ---------------------------------------------------------
 # কাজ ৮: Business Hours Awareness
 # ---------------------------------------------------------
-# বাংলাদেশ সময় (UTC+6), শনি-বৃহস্পতিবার ৯টা-৬টা
-BIZ_TIMEZONE = timezone(timedelta(hours=6))
-BIZ_START_HOUR = 9
-BIZ_END_HOUR = 18
-BIZ_DAYS = {5, 6, 0, 1, 2, 3}  # শনিবার(5) থেকে বৃহস্পতিবার(3), শুক্রবার(4) বন্ধ
+# docs/05-faq.txt: Monday-Friday, 9:00 AM-6:00 PM Eastern Time
+BIZ_TIMEZONE = ZoneInfo("America/New_York")
 
 
 def _is_business_hours() -> bool:
     now = datetime.now(BIZ_TIMEZONE)
-    return now.weekday() in BIZ_DAYS and BIZ_START_HOUR <= now.hour < BIZ_END_HOUR
+    return now.weekday() < 5 and 9 <= now.hour < 18
 
 
 @app.get("/business-hours")
 def business_hours():
     is_open = _is_business_hours()
-    now = datetime.now(BIZ_TIMEZONE)
     return {
         "is_open": is_open,
-        "current_time": now.strftime("%I:%M %p"),
-        "current_day": now.strftime("%A"),
-        "message": (
-            "আমাদের কাস্টমার সাপোর্ট টিম এখন অনলাইনে আছে (শনি-বৃহঃ, সকাল ৯টা - সন্ধ্যা ৬টা)।"
-            if is_open else
-            "আমাদের কাস্টমার সাপোর্ট টিম এখন অফলাইনে আছে। তবে আমি (বট) আপনাকে সাহায্য করতে পারি! অফিস আওয়ার: শনি-বৃহঃ, সকাল ৯টা - সন্ধ্যা ৬টা।"
-        ),
+        "message": ("Support team hours: open now (Mon-Fri, 9 AM-6 PM ET)." if is_open else
+                    "Support team is offline (Mon-Fri, 9 AM-6 PM ET). The assistant can still help."),
     }
 
 
 # ---------------------------------------------------------
 # কাজ ১০: Conversation Summary for Handoff
 # ---------------------------------------------------------
-@app.post("/conversation-summary")
-def get_conversation_summary(req: dict, request: Request):
-    """একটা সেশনের কথোপকথনের সারাংশ বানায় (human agent handoff এর জন্য)।"""
-    client_ip = request.client.host if request.client else "unknown"
-    check_rate_limit(client_ip)
+@app.get("/conversation-summary/{session_id}", dependencies=[Depends(require_admin)])
+def get_conversation_summary(session_id: str):
+    session = SESSIONS.get(session_id)
+    history = session.history if session else []
+    return {"summary": _summary(history), "turns": len(history)}
 
-    session_id = req.get("session_id")
-    if not session_id or session_id not in SESSIONS:
-        return {"summary": "কোনো কথোপকথন পাওয়া যায়নি।", "turns": 0}
 
-    session = SESSIONS[session_id]
-    chat_obj = session.chat
-
-    # Gemini chat object থেকে history বের করা
-    try:
-        history = chat_obj._curated_history if hasattr(chat_obj, '_curated_history') else []
-        turns = []
-        for msg in history:
-            role = "কাস্টমার" if msg.role == "user" else "বট"
-            text = ""
-            for part in (msg.parts or []):
-                if hasattr(part, "text") and part.text:
-                    text += part.text
-            if text:
-                turns.append({"role": role, "text": text[:300]})
-
-        turn_count = len(turns)
-        # সংক্ষেপে শেষ ৬টা turn দেখানো হয়
-        recent = turns[-6:] if len(turns) > 6 else turns
-        summary_lines = [f"**{t['role']}:** {t['text'][:150]}..." if len(t['text']) > 150 else f"**{t['role']}:** {t['text']}" for t in recent]
-        summary = "\n\n".join(summary_lines) if summary_lines else "কোনো কথোপকথন হয়নি।"
-
-        return {"summary": summary, "turns": turn_count, "recent_turns": recent}
-    except Exception as e:
-        logger.exception(f"Conversation summary তৈরিতে সমস্যা: {e}")
-        return {"summary": "সারাংশ তৈরি করা যায়নি।", "turns": 0}
+def _summary(history: list) -> str:
+    return "\n".join(f"Customer: {q}\nBot: {a}" for q, a in history[-3:])
 
 
 # ---------------------------------------------------------

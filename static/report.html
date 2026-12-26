@@ -175,6 +175,7 @@
     </section>
 
     <section id="report" hidden>
+      <p id="stats"></p>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" id="tabHandoff" aria-selected="true" type="button">ফোন অনুরোধ<span class="badge" id="badgeHandoff">0</span></button>
         <button class="tab" role="tab" id="tabUnanswered" aria-selected="false" type="button">উত্তর না পাওয়া প্রশ্ন<span class="badge" id="badgeUnanswered">0</span></button>
@@ -232,7 +233,9 @@ function showLogin(message) {
 async function loadAll() {
   $('status').textContent = '';
   try {
-    const [h, u] = await Promise.all([api('/admin/handoffs'), api('/admin/unanswered')]);
+    const [h, u, s] = await Promise.all([api('/admin/handoffs'), api('/admin/unanswered'), api('/admin/stats')]);
+    const f = s.feedback;
+    $('stats').textContent = `ফিডব্যাক: 👍 ${f.up}, 👎 ${f.down} (সন্তুষ্টি ${f.total ? f.satisfaction_pct + '%' : 'এখনো নেই'})। অপেক্ষায় থাকা অনুরোধ: ${s.handoffs.pending}। চালু চ্যাট: ${s.active_sessions}।`;
     handoffs = h.handoffs || [];
     unanswered = u.unanswered || [];
     $('login').hidden = true;
@@ -299,7 +302,9 @@ function renderHandoffs(wrap) {
     const isMail = String(item.phone).includes('@');
     phoneCell.append(el('a', { className: 'phone', href: (isMail ? 'mailto:' + item.phone : 'tel:' + String(item.phone).replace(/[^0-9+]/g, '')), textContent: item.phone }));
     tr.append(phoneCell);
-    tr.append(lab(el('td', { className: 'q', textContent: item.question }), 'প্রশ্ন'));
+    const qCell = lab(el('td', { className: 'q', textContent: item.question }), 'প্রশ্ন');
+    if (item.summary) qCell.append(el('details', {}, el('summary', { textContent: 'আগের কথা দেখুন' }), el('div', { textContent: item.summary, style: 'white-space:pre-wrap' })));
+    tr.append(qCell);
     const actCell = el('td', { style: 'white-space:nowrap' });
     if (item.done) actCell.append(el('span', { className: 'tag-done', textContent: 'যোগাযোগ হয়েছে' }));
     const btn = el('button', { className: 'act', type: 'button', textContent: item.done ? 'আবার খুলুন' : 'যোগাযোগ হয়েছে' });

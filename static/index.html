@@ -55,6 +55,8 @@
   .bot th { background: var(--blue-50); }
   .bot > :first-child { margin-top: 0; }
   .bot > :last-child { margin-bottom: 0; }
+  .fb { align-self: flex-start; display: flex; gap: 6px; font-size: 13px; color: var(--muted); }
+  .fb button { background: var(--white); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; padding: 2px 10px; }
   .sources { align-self: flex-start; font-size: 13px; color: var(--muted); margin: -4px 0 4px 4px; }
 
   .handoff { align-self: flex-start; max-width: 82%; background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--navy-700); border-radius: 8px; padding: 12px 14px; font-size: 15px; }
@@ -108,7 +110,7 @@
         </div>
         <div>
           <h1>Support Chat</h1>
-          <p>Accurate answers from our documents</p>
+          <p id="hours">Accurate answers from our documents</p>
         </div>
       </div>
       <button id="resetBtn" onclick="resetSession()">New conversation</button>
@@ -226,6 +228,7 @@ async function sendQuery() {
           }
           if (!fullText && !botDiv.textContent) botDiv.textContent = 'I could not find an answer to this question.';
           if (event.not_found) showHandoffBox(q);
+          if (fullText) showFeedback(q, fullText);
         }
       }
     }
@@ -235,6 +238,32 @@ async function sendQuery() {
     btn.disabled = false;
   }
 }
+
+function showFeedback(question, answer) {
+  const row = document.createElement('div');
+  row.className = 'fb';
+  [['up', '👍', 'Helpful'], ['down', '👎', 'Not helpful']].forEach(([rating, icon, label]) => {
+    const b = document.createElement('button');
+    b.textContent = icon;
+    b.setAttribute('aria-label', label);
+    b.onclick = async () => {
+      row.querySelectorAll('button').forEach(x => x.disabled = true);
+      try {
+        const res = await fetch('/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, answer_preview: answer.slice(0, 500), rating, session_id: sessionId }) });
+        if (!res.ok) throw new Error();
+        row.textContent = 'Thanks for your feedback.';
+      } catch (e) {
+        row.querySelectorAll('button').forEach(x => x.disabled = false);
+      }
+    };
+    row.append(b);
+  });
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+fetch('/business-hours').then(r => r.json()).then(d => { document.getElementById('hours').textContent = d.message; }).catch(() => {});
 
 // Handoff: ask for an email when the bot cannot answer
 function showHandoffBox(question) {
@@ -258,7 +287,7 @@ function showHandoffBox(question) {
       const res = await fetch('/handoff', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: question, phone: email.value.trim() })
+        body: JSON.stringify({ question: question, phone: email.value.trim(), session_id: sessionId })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

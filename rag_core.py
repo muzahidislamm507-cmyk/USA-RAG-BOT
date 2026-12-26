@@ -489,7 +489,7 @@ def retrieve_relevant_chunks(query: str, index, chunks: list[Chunk], top_k: int 
         return candidates[:top_k]
     except Exception as e:
         logger.error(f"Retrieval-এ সমস্যা হয়েছে: {e}")
-        return []
+        raise
 
 
 # ---------------------------------------------------------
@@ -582,6 +582,10 @@ def banglish_to_query(text: str) -> str:
     return text
 
 
+_BANGLISH_MARKERS = {"ki", "koto", "kotodin", "kivabe", "kothay", "kobe", "keno", "amar", "ami", "apnar", "apnader",
+                     "korte", "korbo", "chai", "parbo", "hobe", "lagbe", "pabo", "ferot", "taka", "niyom"}
+
+
 def sanitize_query(query: str) -> str:
     """
     - অতিরিক্ত লম্বা ইনপুট কেটে দেয় (abuse/cost ঠেকাতে)
@@ -629,6 +633,14 @@ def _warn_if_truncated(response):
         pass
 
 
+BUSY_MESSAGE = "Sorry, I am getting too many questions right now. Please try again in a minute."
+ERROR_MESSAGE = "Sorry, something went wrong. Please try again shortly."
+
+
+def _error_text(e: Exception) -> str:
+    return BUSY_MESSAGE if getattr(e, "code", None) == 429 else ERROR_MESSAGE
+
+
 @dataclass
 class RagSession:
     """
@@ -639,6 +651,8 @@ class RagSession:
     """
     chat: object
     last_query: str = ""
+    history: list = field(default_factory=list)   # (question, answer) pairs for the support team
+    pending_order: str = ""                       # order number waiting for an email
 
 
 def create_chat_session() -> RagSession:
@@ -661,7 +675,7 @@ def _run_with_retry(call_fn, max_retries: int = 3, base_delay: int = 5) -> dict:
             if attempt == max_retries:
                 logger.error(f"মডেল সার্ভার এখনো ব্যস্ত, সব রিট্রাই শেষ হয়ে গেছে। ({e})")
                 return {
-                    "answer": "দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যাচ্ছে না — মডেল সার্ভারে বেশি ট্র্যাফিক আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+                    "answer": BUSY_MESSAGE,
                     "_ok": False,
                 }
             wait = base_delay * attempt
@@ -670,11 +684,11 @@ def _run_with_retry(call_fn, max_retries: int = 3, base_delay: int = 5) -> dict:
         except genai_errors.APIError as e:
             logger.error(f"API এরর: {e}")
             if getattr(e, "code", None) == 429:  # কোটা/রেট লিমিট শেষ
-                return {"answer": "এই মুহূর্তে অনেক প্রশ্ন আসছে, তাই উত্তর দেওয়া যাচ্ছে না। এক মিনিট পর আবার চেষ্টা করুন।", "_ok": False}
-            return {"answer": "একটা এরর হয়েছে, দয়া করে আপনার মডেল নাম বা API কী চেক করুন।", "_ok": False}
+                return {"answer": BUSY_MESSAGE, "_ok": False}
+            return {"answer": ERROR_MESSAGE, "_ok": False}
         except Exception as e:
             logger.exception(f"অপ্রত্যাশিত এরর: {e}")
-            return {"answer": "দুঃখিত, একটা অপ্রত্যাশিত সমস্যা হয়েছে। rag_pipeline.log ফাইলে বিস্তারিত দেখুন।", "_ok": False}
+            return {"answer": ERROR_MESSAGE, "_ok": False}
 
 
 def generate_answer(query: str, relevant_chunks: list[Chunk], max_retries: int = 3, base_delay: int = 5) -> dict:
@@ -773,6 +787,11 @@ def build_retrieval_query(query: str, session) -> str:
     return query
 
 
+def _expand(query: str) -> str:
+    words = {w.strip(_STRIP_PUNCT) for w in query.lower().split()}
+    return banglish_to_query(query) if words & _BANGLISH_MARKERS else query
+
+
 def stream_answer_query(query: str, index, chunks: list[Chunk], session: RagSession = None, top_k: int = TOP_K):
     """
     #Streaming Answer: উত্তর একবারে না দিয়ে টুকরো টুকরো (token/chunk) করে yield করে,
@@ -791,7 +810,11 @@ def stream_answer_query(query: str, index, chunks: list[Chunk], session: RagSess
 
     retrieval_query = build_retrieval_query(query, session)
 
-    relevant = retrieve_relevant_chunks(retrieval_query, index, chunks, top_k=top_k)
+    try:
+        relevant = retrieve_relevant_chunks(_expand(retrieval_query), index, chunks, top_k=top_k)
+    except Exception as e:
+        yield {"type": "error", "text": _error_text(e)}
+        return
     if not relevant:
         yield {"type": "done", "sources": [], "retrieved": [], "not_found": True}
         return
@@ -832,11 +855,11 @@ def stream_answer_query(query: str, index, chunks: list[Chunk], session: RagSess
                 # ইতিমধ্যে কিছু অংশ পাঠানো হয়ে গেছে — আবার শুরু থেকে পাঠালে উত্তর দ্বিগুণ/এলোমেলো হয়ে যাবে,
                 # তাই এখানে retry না করে শুধু জানিয়ে দেওয়া হচ্ছে যে উত্তর অসম্পূর্ণ থাকতে পারে
                 logger.error("স্ট্রিম চলাকালীন সার্ভার ব্যস্ত হয়ে গেছে, উত্তর অসম্পূর্ণ থাকতে পারে।")
-                yield {"type": "error", "text": " [সংযোগ বিঘ্নিত হয়েছে — উত্তর অসম্পূর্ণ থাকতে পারে]"}
+                yield {"type": "error", "text": " [Connection interrupted. The answer may be incomplete.]"}
                 return
             if attempt == max_retries:
                 logger.error("মডেল সার্ভার এখনো ব্যস্ত, সব রিট্রাই শেষ হয়ে গেছে (streaming)।")
-                yield {"type": "error", "text": "দুঃখিত, মডেল সার্ভারে বেশি ট্র্যাফিক আছে। একটু পর আবার চেষ্টা করুন।"}
+                yield {"type": "error", "text": BUSY_MESSAGE}
                 return
             wait = base_delay * attempt
             logger.warning(f"স্ট্রিম শুরুর আগে সার্ভার ব্যস্ত (503), {wait} সেকেন্ড পর আবার চেষ্টা করা হচ্ছে... (attempt {attempt}/{max_retries})")
@@ -844,13 +867,13 @@ def stream_answer_query(query: str, index, chunks: list[Chunk], session: RagSess
         except genai_errors.APIError as e:
             logger.error(f"API এরর (streaming): {e}")
             if getattr(e, "code", None) == 429:  # কোটা/রেট লিমিট শেষ
-                yield {"type": "error", "text": "এই মুহূর্তে অনেক প্রশ্ন আসছে, তাই উত্তর দেওয়া যাচ্ছে না। এক মিনিট পর আবার চেষ্টা করুন।"}
+                yield {"type": "error", "text": BUSY_MESSAGE}
             else:
-                yield {"type": "error", "text": "দুঃখিত, একটা সমস্যা হয়েছে। একটু পর আবার চেষ্টা করুন।"}
+                yield {"type": "error", "text": ERROR_MESSAGE}
             return
         except Exception as e:
             logger.exception(f"স্ট্রিমিং-এ অপ্রত্যাশিত এরর: {e}")
-            yield {"type": "error", "text": "দুঃখিত, একটা সমস্যা হয়েছে। rag_pipeline.log ফাইলে বিস্তারিত দেখুন।"}
+            yield {"type": "error", "text": ERROR_MESSAGE}
             return
 
     yield {
@@ -871,9 +894,12 @@ def answer_query(query: str, index, chunks: list[Chunk], session: RagSession = N
     # follow-up প্রশ্নে ("তার পরে কী হয়েছিল?") ভালো retrieval পেতে আগের প্রশ্নটাও যোগ করা হয়
     retrieval_query = build_retrieval_query(query, session)
 
-    relevant = retrieve_relevant_chunks(retrieval_query, index, chunks, top_k=top_k)
+    try:
+        relevant = retrieve_relevant_chunks(_expand(retrieval_query), index, chunks, top_k=top_k)
+    except Exception as e:
+        return {"answer": _error_text(e), "sources": [], "retrieved": [], "not_found": False}
     if not relevant:
-        return {"answer": "কোনো প্রাসঙ্গিক তথ্য খুঁজে পাওয়া যায়নি।", "sources": [], "retrieved": [], "not_found": True}
+        return {"answer": "I could not find this information in the documents, I do not know.", "sources": [], "retrieved": [], "not_found": True}
 
     if session:
         result = generate_answer_with_chat(session, query, relevant)
