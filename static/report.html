@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>দোকানদারের রিপোর্ট</title>
+<title>Store report</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -152,14 +152,14 @@
           <svg viewBox="0 0 24 24"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>
         </div>
         <div>
-          <h1>দোকানদারের রিপোর্ট</h1>
-          <p>কাস্টমারের অনুরোধ ও বটের না-পারা প্রশ্ন</p>
+          <h1>Store report</h1>
+          <p>Customer requests and unanswered questions</p>
         </div>
       </div>
       <div class="topActions" id="topActions" hidden>
-        <a class="ghost" href="/static/admin.html">অর্ডার ও স্টক</a>
-        <a class="ghost" href="/">চ্যাট দেখুন</a>
-        <button class="ghost" id="logoutBtn" type="button">বের হন</button>
+        <a class="ghost" href="/static/admin.html">Orders and stock</a>
+        <a class="ghost" href="/">Open chat</a>
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
       </div>
     </div>
   </header>
@@ -167,26 +167,26 @@
   <main>
     <!-- লগইন: Admin key চাওয়া হয়, ঠিক হলে রিপোর্ট খোলে -->
     <section class="card" id="login">
-      <h2>Admin key দিন</h2>
-      <p>রিপোর্ট দেখতে আপনার Admin key লাগবে।</p>
+      <h2>Enter admin key</h2>
+      <p>You need your admin key to see the report.</p>
       <input id="keyInput" type="password" placeholder="Admin key" aria-label="Admin key" autocomplete="off">
-      <button class="primary" id="loginBtn" type="button">প্রবেশ করুন</button>
+      <button class="primary" id="loginBtn" type="button">Log in</button>
       <div id="loginError" role="alert"></div>
     </section>
 
     <section id="report" hidden>
       <p id="stats"></p>
       <div class="tabs" role="tablist">
-        <button class="tab" role="tab" id="tabHandoff" aria-selected="true" type="button">ফোন অনুরোধ<span class="badge" id="badgeHandoff">0</span></button>
-        <button class="tab" role="tab" id="tabUnanswered" aria-selected="false" type="button">উত্তর না পাওয়া প্রশ্ন<span class="badge" id="badgeUnanswered">0</span></button>
+        <button class="tab" role="tab" id="tabHandoff" aria-selected="true" type="button">Email requests<span class="badge" id="badgeHandoff">0</span></button>
+        <button class="tab" role="tab" id="tabUnanswered" aria-selected="false" type="button">Unanswered questions<span class="badge" id="badgeUnanswered">0</span></button>
       </div>
 
       <div class="card">
         <div class="toolbar">
           <p id="toolbarHint"></p>
           <div style="display:flex; gap:12px; align-items:center;">
-            <label id="showDoneWrap"><input type="checkbox" id="showDone"> সম্পন্নগুলোও দেখুন</label>
-            <button id="refreshBtn" type="button">নতুন করে আনুন</button>
+            <label id="showDoneWrap"><input type="checkbox" id="showDone"> Show completed too</label>
+            <button id="refreshBtn" type="button">Refresh</button>
           </div>
         </div>
         <div id="status" role="alert"></div>
@@ -212,11 +212,11 @@ async function api(path, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 || res.status === 503) {
-    const err = new Error(data.detail || 'অনুমতি নেই');
+    const err = new Error(data.detail || 'Not allowed');
     err.auth = true;
     throw err;
   }
-  if (!res.ok) throw new Error(data.detail || 'একটা সমস্যা হয়েছে');
+  if (!res.ok) throw new Error(data.detail || 'Something went wrong');
   return data;
 }
 
@@ -235,7 +235,7 @@ async function loadAll() {
   try {
     const [h, u, s] = await Promise.all([api('/admin/handoffs'), api('/admin/unanswered'), api('/admin/stats')]);
     const f = s.feedback;
-    $('stats').textContent = `ফিডব্যাক: 👍 ${f.up}, 👎 ${f.down} (সন্তুষ্টি ${f.total ? f.satisfaction_pct + '%' : 'এখনো নেই'})। অপেক্ষায় থাকা অনুরোধ: ${s.handoffs.pending}। চালু চ্যাট: ${s.active_sessions}।`;
+    $('stats').textContent = `Feedback: 👍 ${f.up}, 👎 ${f.down} (satisfaction ${f.total ? f.satisfaction_pct + '%' : 'no data yet'}). Pending requests: ${s.handoffs.pending}. Active chats: ${s.active_sessions}.`;
     handoffs = h.handoffs || [];
     unanswered = u.unanswered || [];
     $('login').hidden = true;
@@ -245,7 +245,7 @@ async function loadAll() {
   } catch (e) {
     if (e.auth) { showLogin(e.message); return; }
     $('report').hidden = false;
-    $('status').textContent = e.message + ' — আবার চেষ্টা করুন।';
+    $('status').textContent = e.message + ' Please try again.';
   }
 }
 
@@ -279,35 +279,35 @@ function render() {
 }
 
 function renderHandoffs(wrap) {
-  $('toolbarHint').textContent = 'যারা উত্তর পায়নি আর ফোন নম্বর রেখে গেছে। কল করার পর "যোগাযোগ হয়েছে" চাপুন।';
+  $('toolbarHint').textContent = 'Customers who did not get an answer and left their email. After replying, press "Mark contacted".';
   const showDone = $('showDone').checked;
   const rows = handoffs.filter(x => showDone || !x.done);
   if (!rows.length) {
     wrap.append(emptyBox(
-      handoffs.length ? 'সব অনুরোধে যোগাযোগ হয়ে গেছে' : 'এখনো কোনো ফোন অনুরোধ আসেনি',
-      handoffs.length ? 'পুরনোগুলো দেখতে ওপরের বক্সে টিক দিন।' : 'বট উত্তর দিতে না পারলে কাস্টমার এখানে নম্বর রেখে যাবে।'
+      handoffs.length ? 'All requests are handled' : 'No requests yet',
+      handoffs.length ? 'Tick the box above to see older ones.' : 'When the bot cannot answer, customer emails appear here.'
     ));
     return;
   }
   const table = el('table');
   const head = el('tr');
-  ['সময়', 'ফোন', 'কাস্টমারের প্রশ্ন', ''].forEach(t => head.append(el('th', { textContent: t })));
+  ['Time', 'Email', 'Customer question', ''].forEach(t => head.append(el('th', { textContent: t })));
   table.append(el('thead', {}, head));
   const body = el('tbody');
   rows.forEach(item => {
     const tr = el('tr', { className: item.done ? 'done' : '' });
-    tr.append(lab(el('td', { className: 'time', textContent: item.time }), 'সময়'));
-    const phoneCell = lab(el('td'), 'ফোন');
+    tr.append(lab(el('td', { className: 'time', textContent: item.time }), 'Time'));
+    const phoneCell = lab(el('td'), 'Email');
     // tel: লিংকে শুধু সংখ্যা আর + রাখা হয়
     const isMail = String(item.phone).includes('@');
     phoneCell.append(el('a', { className: 'phone', href: (isMail ? 'mailto:' + item.phone : 'tel:' + String(item.phone).replace(/[^0-9+]/g, '')), textContent: item.phone }));
     tr.append(phoneCell);
-    const qCell = lab(el('td', { className: 'q', textContent: item.question }), 'প্রশ্ন');
-    if (item.summary) qCell.append(el('details', {}, el('summary', { textContent: 'আগের কথা দেখুন' }), el('div', { textContent: item.summary, style: 'white-space:pre-wrap' })));
+    const qCell = lab(el('td', { className: 'q', textContent: item.question }), 'Question');
+    if (item.summary) qCell.append(el('details', {}, el('summary', { textContent: 'Show conversation' }), el('div', { textContent: item.summary, style: 'white-space:pre-wrap' })));
     tr.append(qCell);
     const actCell = el('td', { style: 'white-space:nowrap' });
-    if (item.done) actCell.append(el('span', { className: 'tag-done', textContent: 'যোগাযোগ হয়েছে' }));
-    const btn = el('button', { className: 'act', type: 'button', textContent: item.done ? 'আবার খুলুন' : 'যোগাযোগ হয়েছে' });
+    if (item.done) actCell.append(el('span', { className: 'tag-done', textContent: 'Contacted' }));
+    const btn = el('button', { className: 'act', type: 'button', textContent: item.done ? 'Reopen' : 'Mark contacted' });
     btn.onclick = () => toggleDone(item, btn);
     actCell.append(btn);
     tr.append(actCell);
@@ -318,22 +318,22 @@ function renderHandoffs(wrap) {
 }
 
 function renderUnanswered(wrap) {
-  $('toolbarHint').textContent = 'বট যেসব প্রশ্নের উত্তর ডকুমেন্টে পায়নি। এই তথ্য ডকুমেন্টে যোগ করলে বট পরের বার উত্তর দিতে পারবে।';
+  $('toolbarHint').textContent = 'Questions the bot could not answer. Add this information to your documents so it can answer next time.';
   if (!unanswered.length) {
-    wrap.append(emptyBox('এখনো কোনো প্রশ্ন আটকায়নি', 'বট কোনো প্রশ্নের উত্তর না দিতে পারলে সেটা এখানে জমা হবে।'));
+    wrap.append(emptyBox('No unanswered questions yet', 'Questions the bot cannot answer will appear here.'));
     return;
   }
   const table = el('table');
   const head = el('tr');
-  ['প্রশ্ন', 'কতবার', 'শেষবার', ''].forEach(t => head.append(el('th', { textContent: t })));
+  ['Question', 'Times asked', 'Last asked', ''].forEach(t => head.append(el('th', { textContent: t })));
   table.append(el('thead', {}, head));
   const body = el('tbody');
   unanswered.forEach(item => {
     const tr = el('tr');
-    tr.append(lab(el('td', { className: 'q', textContent: item.question }), 'প্রশ্ন'));
-    tr.append(lab(el('td', {}, el('span', { className: 'count', textContent: item.count })), 'কতবার'));
-    tr.append(lab(el('td', { className: 'time', textContent: item.last }), 'শেষবার'));
-    const btn = el('button', { className: 'act danger', type: 'button', textContent: 'তালিকা থেকে সরান' });
+    tr.append(lab(el('td', { className: 'q', textContent: item.question }), 'Question'));
+    tr.append(lab(el('td', {}, el('span', { className: 'count', textContent: item.count })), 'Times asked'));
+    tr.append(lab(el('td', { className: 'time', textContent: item.last }), 'Last asked'));
+    const btn = el('button', { className: 'act danger', type: 'button', textContent: 'Remove' });
     btn.onclick = () => removeUnanswered(item, btn);
     tr.append(el('td', { style: 'white-space:nowrap' }, btn));
     body.append(tr);
@@ -357,7 +357,7 @@ async function toggleDone(item, btn) {
 }
 
 async function removeUnanswered(item, btn) {
-  if (!confirm('এই প্রশ্নটা তালিকা থেকে সরাবেন? (বটের কোনো ডকুমেন্টে হাত পড়বে না)')) return;
+  if (!confirm('Remove this question from the list? Your documents will not change.')) return;
   btn.disabled = true;
   try {
     await api('/admin/unanswered/' + item.id, { method: 'DELETE' });
@@ -373,7 +373,7 @@ async function removeUnanswered(item, btn) {
 
 async function tryLogin() {
   const k = $('keyInput').value.trim();
-  if (!k) { $('loginError').textContent = 'Admin key লিখুন।'; return; }
+  if (!k) { $('loginError').textContent = 'Please enter the admin key.'; return; }
   setKey(k);
   $('loginBtn').disabled = true;
   $('loginError').textContent = '';

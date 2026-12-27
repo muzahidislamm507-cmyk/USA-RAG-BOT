@@ -33,6 +33,8 @@
   #resetBtn:hover { background: rgba(255,255,255,.12); }
 
   .layout { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+  .layout.customer { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+  .layout.customer #docsPanel { display: none; }
   .card { background: var(--white); border: 1px solid var(--line); border-radius: 12px; }
 
   .chatCard { display: flex; flex-direction: column; height: calc(100dvh - 140px); min-height: 460px; overflow: hidden; }
@@ -117,7 +119,7 @@
     </div>
   </header>
 
-  <main class="layout">
+  <main class="layout customer">
     <section class="card chatCard" aria-label="Chat">
       <div id="chat" role="log" aria-live="polite"></div>
       <div id="inputRow">
@@ -301,7 +303,10 @@ function showHandoffBox(question) {
       send.disabled = false;
     }
   };
-  box.append(msg, email, send, note);
+  const privacy = document.createElement('div');
+  privacy.style.cssText = 'font-size:13px;color:var(--muted);margin-top:6px';
+  privacy.textContent = 'We save your email, your question and recent chat messages so our team can reply.';
+  box.append(msg, email, send, privacy, note);
   chat.appendChild(box);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -413,7 +418,10 @@ async function uploadFile() {
   }
 }
 
-loadDocuments();
+if (new URLSearchParams(location.search).has('admin')) {
+  document.querySelector('.layout').classList.remove('customer');
+  loadDocuments();
+}
 </script>
 </body>
 </html>
