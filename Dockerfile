@@ -35,7 +35,6 @@ COPY api.py .
 COPY rag_core.py .
 COPY chunker.py .
 COPY orders_api.py .
-COPY patch_api.py .
 COPY eval.py .
 
 # Copy static assets and knowledge-base docs

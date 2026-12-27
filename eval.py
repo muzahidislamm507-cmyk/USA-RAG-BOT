@@ -34,46 +34,19 @@ def norm(s: str) -> str:
     return re.sub(r"[\s\u00a0\u200b-\u200f\u2060\ufeff]+", "", s)
 
 
-NOT_FOUND = norm("পাওয়া যায়নি")
+NOT_FOUND = norm("could not find this information")
 
 TEST_CASES = [
-    # --- প্রোডাক্ট ক্যাটালগ (এক প্রোডাক্ট = এক চাঙ্ক, তাই রং/দাম ঠিক প্রোডাক্টের সাথে আসা উচিত) ---
-    {
-        "question": "Oversized Hoodie কী কী রঙে পাওয়া যায়?",
-        "expected_keywords": ["Cream", "Dusty Pink"],
-    },
-    {
-        "question": "Slim Fit Jeans-এর দাম কত?",
-        "expected_keywords": ["64.99", "৬৪.৯৯"],
-    },
-    # --- পলিসি ---
-    {
-        "question": "রিটার্ন করার সময়সীমা কত দিন?",
-        "expected_keywords": ["30", "৩০"],
-    },
-    {
-        "question": "US-এ standard shipping-এ কত দিন লাগে আর খরচ কত?",
-        "expected_keywords": ["3-5", "৩-৫", "4.99", "৪.৯৯"],
-    },
-    # --- Final Sale (ক্যাটালগ + পলিসি + CURRENT SALE চাঙ্ক মিলিয়ে) ---
-    {
-        "question": "মোজা কি ফেরত দেওয়া যায়?",
-        "expected_keywords": ["Final Sale", "ফাইনাল সেল", "যাবে না", "যায় না"],
-    },
-    {
-        "question": "Navy রঙের Puffer Vest কি ফেরত দেওয়া যাবে?",
-        "expected_keywords": ["Final Sale", "ফাইনাল সেল", "যাবে না", "যায় না"],
-    },
-    # --- FAQ ---
-    {
-        "question": "WELCOME10 কোড দিয়ে কত ছাড় পাওয়া যায়?",
-        "expected_keywords": ["10%", "১০%", "10 শতাংশ", "১০ শতাংশ"],
-    },
-    # ডকুমেন্টে নেই এমন প্রশ্ন — মডেল যেন হ্যালুসিনেট না করে সেটা চেক করতে
-    {
-        "question": "UrbanWear-এর CEO কে?",
-        "expected_keywords": ["পাওয়া যায়নি"],
-    },
+    {"question": "What colors does the Oversized Hoodie come in?", "expected_keywords": ["Cream", "Dusty Pink"]},
+    {"question": "How much are the Slim Fit Jeans?", "expected_keywords": ["64.99"]},
+    {"question": "What is the return window?", "expected_keywords": ["30"]},
+    {"question": "How long does standard shipping take and what does it cost?", "expected_keywords": ["3-5", "4.99"]},
+    {"question": "Can I return socks?", "expected_keywords": ["Final Sale", "cannot", "not returnable"]},
+    {"question": "Can I return a Navy Puffer Vest?", "expected_keywords": ["Final Sale", "cannot"]},
+    {"question": "What discount do I get with WELCOME10?", "expected_keywords": ["10%"]},
+    {"question": "What chest size is a men's Medium?", "expected_keywords": ["38-40", "38 to 40"]},
+    # Not in the documents: the bot must not invent an answer
+    {"question": "Who is the CEO of URBANWEAR?", "expected_keywords": ["could not find this information"]},
 ]
 
 

@@ -65,6 +65,16 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+# On Render every visitor arrives through a proxy, so rate limits would count everyone as one person.
+# Cloudflare (in front of Render) puts the real address in CF-Connecting-IP. Only trusted on Render.
+@app.middleware("http")
+async def real_client_ip(request: Request, call_next):
+    ip = request.headers.get("cf-connecting-ip")
+    if ip and os.getenv("RENDER"):
+        request.scope["client"] = (ip, 0)
+    return await call_next(request)
 from orders_api import router as orders_router, order_reply, _ORDER_ID, _EMAIL_IN_TEXT
 app.include_router(orders_router)
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -283,7 +293,7 @@ def _add_document_atomically(path: str, filename: str) -> int:
     text = load_document(path)
     texts = chunk_file(filename, text)
     if not texts:
-        raise ValueError("ফাইলে কোনো পড়ার মতো টেক্সট পাওয়া যায়নি (স্ক্যান করা PDF হলে টেক্সট থাকে না)।")
+        raise ValueError("No readable text found in this file (scanned PDFs have no text).")
 
     new_chunks = [Chunk(text=t, source=filename) for t in texts]
     embeddings = create_embeddings(texts)
@@ -337,11 +347,11 @@ def require_admin(request: Request, x_admin_key: str = Header(default="")):
     client_ip = request.client.host if request.client else "unknown"
     if not ADMIN_KEY:
         logger.error("ADMIN_KEY সেট করা নেই — আপলোড/ডিলিট বন্ধ রাখা হলো।")
-        raise HTTPException(status_code=503, detail="সার্ভারে ADMIN_KEY সেট করা নেই, তাই এই কাজ বন্ধ আছে।")
+        raise HTTPException(status_code=503, detail="ADMIN_KEY is not set on the server, so this action is disabled.")
     if not hmac.compare_digest(x_admin_key.encode("utf-8"), ADMIN_KEY.encode("utf-8")):
         logger.warning(f"🚫 ভুল/খালি admin key ({request.method} {request.url.path}) IP: {client_ip}")
         check_rate_limit(client_ip)  # ভুল চেষ্টা বেশি হলে 429 — key আন্দাজ করা কঠিন করে
-        raise HTTPException(status_code=401, detail="অনুমতি নেই — সঠিক admin key দিন।")
+        raise HTTPException(status_code=401, detail="Not allowed. Please enter the correct admin key.")
 
 
 @app.delete("/documents/{filename:path}", dependencies=[Depends(require_admin)])
@@ -351,13 +361,13 @@ def delete_document(filename: str, request: Request):
 
     with _upload_lock:
         if not any(c.source == filename for c in CHUNKS):
-            raise HTTPException(status_code=404, detail=f"'{filename}' নামে কোনো ইনডেক্স করা ডকুমেন্ট নেই।")
+            raise HTTPException(status_code=404, detail=f"No indexed document named '{filename}'.")
 
         try:
             removed = _remove_document_atomically(filename)
         except Exception as e:
             logger.exception(f"/documents DELETE এন্ডপয়েন্টে সমস্যা ({filename}): {e}")
-            raise HTTPException(status_code=500, detail="ডকুমেন্ট মুছতে গিয়ে সমস্যা হয়েছে।")
+            raise HTTPException(status_code=500, detail="Could not delete the document.")
 
         # docs/ ফোল্ডার থেকেও ফাইলটা সরানো হয়, নইলে সার্ভার রিস্টার্টে ইনডেক্স নতুন করে বানালে ফিরে আসত
         docs_root = os.path.realpath(DOCS_FOLDER)
@@ -376,17 +386,17 @@ def upload_document(request: Request, file: UploadFile = File(...)):
 
     filename = _safe_filename(file.filename)
     if not filename.lower().endswith(ALLOWED_EXTENSIONS):
-        raise HTTPException(status_code=400, detail="শুধু .txt বা .pdf ফাইল আপলোড করা যাবে।")
+        raise HTTPException(status_code=400, detail="Only .txt, .pdf or .docx files can be uploaded.")
 
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail=f"ফাইল অনেক বড় (সর্বোচ্চ {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)।")
+        raise HTTPException(status_code=413, detail=f"File is too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
     if not data:
-        raise HTTPException(status_code=400, detail="ফাইলটা খালি।")
+        raise HTTPException(status_code=400, detail="The file is empty.")
 
     with _upload_lock:
         if any(c.source == filename for c in CHUNKS):
-            raise HTTPException(status_code=409, detail=f"'{filename}' নামে ডকুমেন্ট আগেই ইনডেক্স করা আছে। নাম বদলে আবার চেষ্টা করুন।")
+            raise HTTPException(status_code=409, detail=f"'{filename}' is already indexed. Rename the file and try again.")
 
         os.makedirs(DOCS_FOLDER, exist_ok=True)
         path = os.path.join(DOCS_FOLDER, filename)
@@ -397,12 +407,12 @@ def upload_document(request: Request, file: UploadFile = File(...)):
             n = _add_document_atomically(path, filename)
         except (ValueError, UnicodeDecodeError) as e:
             _remove_quietly(path)
-            msg = "টেক্সট ফাইলটা UTF-8 এনকোডিংয়ে সেভ করে আবার দিন।" if isinstance(e, UnicodeDecodeError) else str(e)
+            msg = "Please save the text file as UTF-8 and try again." if isinstance(e, UnicodeDecodeError) else str(e)
             raise HTTPException(status_code=422, detail=msg)
         except Exception as e:
             _remove_quietly(path)
             logger.exception(f"/upload এন্ডপয়েন্টে সমস্যা ({filename}): {e}")
-            raise HTTPException(status_code=500, detail="ডকুমেন্ট ইনডেক্স করতে গিয়ে সমস্যা হয়েছে।")
+            raise HTTPException(status_code=500, detail="Could not index the document.")
 
     logger.info(f"📤 আপলোড সম্পন্ন: {filename} ({n}টা চাঙ্ক, মোট {len(CHUNKS)}টা)")
     return {"filename": filename, "chunks_added": n, "total_chunks": len(CHUNKS)}
@@ -540,7 +550,7 @@ def update_handoff(handoff_id: int, req: HandoffPatch):
         items = _read_handoffs()
         item = next((x for x in items if x.get("id") == handoff_id), None)
         if not item:
-            raise HTTPException(status_code=404, detail="এই অনুরোধটা খুঁজে পাওয়া যায়নি।")
+            raise HTTPException(status_code=404, detail="Request not found.")
         item["done"] = req.done
         _write_json_atomic(HANDOFF_FILE, items)
     return item
@@ -560,7 +570,7 @@ def delete_unanswered(item_id: int):
         items = _read_unanswered()
         left = [x for x in items if x.get("id") != item_id]
         if len(left) == len(items):
-            raise HTTPException(status_code=404, detail="এই প্রশ্নটা খুঁজে পাওয়া যায়নি।")
+            raise HTTPException(status_code=404, detail="Question not found.")
         _write_json_atomic(UNANSWERED_FILE, left)
     return {"deleted": item_id}
 
@@ -617,7 +627,7 @@ def submit_feedback(req: FeedbackRequest, request: Request):
         return {"status": "saved", "id": next_id}
     except Exception:
         logger.exception("Feedback সেভ করতে সমস্যা")
-        raise HTTPException(status_code=500, detail="Feedback সেভ করা যায়নি।")
+        raise HTTPException(status_code=500, detail="Could not save feedback.")
 
 
 @app.get("/admin/feedback", dependencies=[Depends(require_admin)])
