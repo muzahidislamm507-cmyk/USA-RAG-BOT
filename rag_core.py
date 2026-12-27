@@ -255,11 +255,23 @@ def create_embeddings(texts: list[str], task_type: str = "RETRIEVAL_DOCUMENT") -
         all_vectors: list[list[float]] = []
         for i in range(0, len(texts), _EMBED_BATCH_SIZE):
             batch = texts[i:i + _EMBED_BATCH_SIZE]
-            response = gemini_client.models.embed_content(
-                model=EMBEDDING_MODEL,
-                contents=batch,
-                config=genai_types.EmbedContentConfig(task_type=task_type),
-            )
+            for attempt in range(1, 5):
+                try:
+                    response = gemini_client.models.embed_content(
+                        model=EMBEDDING_MODEL,
+                        contents=batch,
+                        config=genai_types.EmbedContentConfig(task_type=task_type),
+                    )
+                    break
+                except genai_errors.APIError as e:
+                    # Free tier allows a limited number of embeddings per minute. When building the
+                    # index, wait and retry. A customer question fails fast instead of hanging.
+                    if getattr(e, "code", None) != 429 or task_type != "RETRIEVAL_DOCUMENT" or attempt == 4:
+                        raise
+                    m = re.search(r"retry in ([0-9.]+)s", str(e))
+                    wait = min(float(m.group(1)) + 2 if m else 60, 90)
+                    logger.warning(f"Embedding quota reached, retrying in {wait:.0f}s (attempt {attempt}/4)")
+                    time.sleep(wait)
             all_vectors.extend(e.values for e in response.embeddings)
 
         vectors = np.array(all_vectors, dtype="float32")
